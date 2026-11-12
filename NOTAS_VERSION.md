@@ -8,7 +8,9 @@
 
 ## 1. ¿Qué es MediAmigo?
 
-App Android para **adultos mayores (70+)** y sus familias:
+Aplicación Flutter para el **seguimiento de medicamentos** orientada a adultos mayores (70+) y a sus familiares cuidadores.
+
+**Versión en la app:** `2.3.0 (build 3)` — la misma que indica el [README.md](README.md). Se muestra en el menú lateral y en **Acerca de MediAmigo** (`AppInfo.versionDisplay`).
 
 - Recordatorios de medicamentos con alarmas locales
 - Registro de tomas (tomada / omitida) e historial
@@ -16,7 +18,7 @@ App Android para **adultos mayores (70+)** y sus familias:
 - Aviso al familiar (SMS / llamada) en emergencia
 - Vinculación opcional del **pastillero Wi‑Fi** (casillas A–H)
 
-Los datos se guardan **en el teléfono** (SQLite). No hay servidor propio de MediAmigo.
+Los datos viven en el teléfono (SQLite). No hay servidor propio de MediAmigo.
 
 ---
 

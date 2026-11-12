@@ -147,7 +147,7 @@ class AppDrawer extends ConsumerWidget {
               leading: const Icon(Icons.info_outline, size: 32),
               title: const Text('Acerca de MediAmigo', style: TextStyle(fontSize: 20)),
               subtitle: Text(
-                'Versión ${AppInfo.version}',
+                'Versión ${AppInfo.versionDisplay}',
                 style: const TextStyle(fontSize: 16),
               ),
               minVerticalPadding: AppSpacing.md,

@@ -210,7 +210,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
           _HubTile(
             icon: Icons.info_outline,
             title: 'Acerca de MediAmigo',
-            subtitle: 'Información, características y versión ${AppInfo.version}',
+            subtitle: 'Información, características y versión ${AppInfo.versionDisplay}',
             onTap: _openAppInfo,
           ),
         ],

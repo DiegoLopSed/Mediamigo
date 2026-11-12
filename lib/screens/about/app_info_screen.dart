@@ -35,7 +35,7 @@ class AppInfoScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Versión ${AppInfo.version}',
+            'Versión ${AppInfo.versionDisplay}',
             style: theme.titleLarge?.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w700,
@@ -54,7 +54,7 @@ class AppInfoScreen extends StatelessWidget {
           _InfoCard(
             children: [
               _InfoRow(label: 'Nombre', value: AppInfo.appName),
-              _InfoRow(label: 'Versión', value: AppInfo.version),
+              _InfoRow(label: 'Versión', value: AppInfo.versionDisplay),
               _InfoRow(label: 'Compilación', value: AppInfo.buildLabel),
               _InfoRow(
                 label: 'Plataforma',
@@ -181,6 +181,7 @@ class _FeatureCard extends StatelessWidget {
         'sms' => Symbols.sms,
         'emergency' => Symbols.emergency,
         'history' => Symbols.history,
+        'pillbox' => Symbols.medication_liquid,
         'accessibility' => Symbols.accessibility_new,
         _ => Symbols.info,
       };
