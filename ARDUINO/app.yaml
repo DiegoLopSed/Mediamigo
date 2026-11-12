@@ -1,0 +1,6 @@
+name: Pastillero
+description: "Pastillero electronico: servo de 8 posiciones, tira LED RGB, pantalla OLED y celda de carga"
+ports: []
+bricks:
+- arduino:web_ui: {}
+icon: 💊

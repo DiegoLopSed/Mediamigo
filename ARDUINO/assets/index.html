@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pastillero</title>
+  <style>
+    body { font-family: sans-serif; max-width: 520px; margin: 20px auto; padding: 0 12px; background: #f4f6f8; color: #222; }
+    h1 { font-size: 1.5em; }
+    h2 { font-size: 1.1em; margin-top: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    button { padding: 14px 6px; font-size: 1em; border: 2px solid #333; border-radius: 10px; cursor: pointer; background: #fff; }
+    button:active { transform: scale(0.96); }
+    .casilla { font-weight: bold; font-size: 1.2em; }
+    .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input { padding: 12px; font-size: 1em; border-radius: 8px; border: 1px solid #999; width: 90px; }
+    #estado { margin-top: 20px; padding: 12px; background: #fff; border-radius: 8px; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <h1>Pastillero - simulador</h1>
+  <p>Simula las órdenes que enviará la app del celular. También puedes pulsar las teclas A-H.</p>
+
+  <h2>Casilla / color</h2>
+  <div class="grid" id="casillas"></div>
+  <div class="fila" style="margin-top:10px">
+    <input id="letra" maxlength="1" placeholder="Letra">
+    <button onclick="enviarLetra(document.getElementById('letra').value)">Enviar letra</button>
+    <button onclick="llamar('/api/apagar')">Apagar LEDs</button>
+  </div>
+
+  <h2>Pantalla</h2>
+  <div class="fila">
+    <button onclick="llamar('/api/imagen?nombre=feliz')">😀 Carita feliz</button>
+    <button onclick="llamar('/api/imagen?nombre=pastilla')">💊 Pastilla</button>
+    <button onclick="llamar('/api/imagen?nombre=bien')">✔ Muy bien</button>
+  </div>
+
+  <h2>Báscula</h2>
+  <div class="fila">
+    <button onclick="llamar('/api/tarar')">Tarar (sin peso extra)</button>
+    <input id="gramos" type="number" min="1" placeholder="gramos">
+    <button onclick="llamar('/api/calibrar?gramos=' + document.getElementById('gramos').value)">Calibrar</button>
+  </div>
+
+  <div id="estado">Listo</div>
+
+  <script>
+    const casillas = [
+      ["A", "Blanco", "#ffffff", "#222"], ["B", "Morado", "#8e2de2", "#fff"],
+      ["C", "Azul", "#1e5bff", "#fff"],   ["D", "Rojo", "#e53935", "#fff"],
+      ["E", "Verde", "#2e9e44", "#fff"],  ["F", "Amarillo", "#ffd600", "#222"],
+      ["G", "Naranja", "#ff7a00", "#222"], ["H", "Cyan", "#00d8e8", "#222"],
+    ];
+    const grid = document.getElementById("casillas");
+    for (const [letra, nombre, fondo, texto] of casillas) {
+      const b = document.createElement("button");
+      b.className = "casilla";
+      b.style.background = fondo;
+      b.style.color = texto;
+      b.innerHTML = letra + "<br><small>" + nombre + "</small>";
+      b.onclick = () => enviarLetra(letra);
+      grid.appendChild(b);
+    }
+
+    async function llamar(url) {
+      const estado = document.getElementById("estado");
+      try {
+        const r = await fetch(url);
+        const datos = await r.json();
+        estado.textContent = datos.ok === false ? "Error: " + datos.error : "OK " + JSON.stringify(datos);
+      } catch (e) {
+        estado.textContent = "Sin conexión con el pastillero";
+      }
+    }
+
+    function enviarLetra(letra) {
+      llamar("/api/posicion?letra=" + encodeURIComponent((letra || "").trim()));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return;
+      const l = e.key.toUpperCase();
+      if ("ABCDEFGH".includes(l) && l.length === 1) enviarLetra(l);
+    });
+  </script>
+</body>
+</html>
