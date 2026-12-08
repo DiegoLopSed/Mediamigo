@@ -136,12 +136,16 @@ class _MedicationAlarmsScreenState extends State<MedicationAlarmsScreen> {
 
       if (scheduleError != null) {
         _showError('Alarma guardada, pero $scheduleError');
-        final canExact = await NotificationService.instance.canScheduleExactAlarms;
-        if (!canExact && mounted) {
+        if (mounted) {
           NotificationService.instance.showPermissionSnackBar(context);
         }
       } else {
-        _showSuccess('Alarma guardada: ${saved.timeLabel}');
+        final next = NotificationService.instance.nextFireLabel(saved);
+        _showSuccess(
+          next == null
+              ? 'Alarma guardada: ${saved.timeLabel}'
+              : 'Alarma guardada. Próxima: $next',
+        );
       }
     } catch (_) {
       if (mounted) _showError('No se pudo guardar la alarma. Intente de nuevo.');

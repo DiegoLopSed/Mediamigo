@@ -1,10 +1,13 @@
 //* Servicio de alarmas locales tipo despertador para recordatorios de medicamentos.
-//? Dependencias: flutter_local_notifications, flutter_timezone, timezone.
+//? Dependencias: flutter_local_notifications, flutter_timezone, timezone, permission_handler.
 //! pluginIdFor(), scheduleAlarm(), previewAlarm() y rescheduleAllAlarms() son críticos.
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -20,8 +23,8 @@ class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  //* v4: tono del despertador del sistema (stream ALARM), no sonido de notificación.
-  static const _channelId = 'medication_alarm_v4';
+  //* v5: canal nuevo para forzar importancia máxima tras cambios de sonido/permisos.
+  static const _channelId = 'medication_alarm_v5';
   static const _channelName = 'Alarmas de medicamentos';
   static const _channelDescription =
       'Alarmas sonoras tipo despertador para tomar medicamentos';
@@ -33,12 +36,20 @@ class NotificationService {
   static void Function(NotificationResponse response)? onNotificationResponse;
 
   static final Int64List _alarmVibration = Int64List.fromList([
-    0, 800, 400, 800, 400, 800, 400, 1200,
+    0,
+    800,
+    400,
+    800,
+    400,
+    800,
+    400,
+    1200,
   ]);
 
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   AndroidNotificationSound? _alarmSound;
+  String _resolvedTimeZone = 'America/Mexico_City';
 
   AndroidFlutterLocalNotificationsPlugin? get _androidPlugin =>
       _plugin.resolvePlatformSpecificImplementation<
@@ -50,6 +61,8 @@ class NotificationService {
     return base * 10 + dayOfWeek;
   }
 
+  String get resolvedTimeZone => _resolvedTimeZone;
+
   //* Llamado desde main() al arrancar la app.
   Future<void> initialize() async {
     if (_initialized) return;
@@ -58,13 +71,15 @@ class NotificationService {
     await _configureLocalTimezone();
     _alarmSound = await _resolveAlarmSound();
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidSettings);
 
     await _plugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: _onNotificationResponse,
-      onDidReceiveBackgroundNotificationResponse: onBackgroundNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse:
+          onBackgroundNotificationResponse,
     );
 
     await _createAlarmChannel();
@@ -77,18 +92,80 @@ class NotificationService {
     return UriAndroidNotificationSound(uri);
   }
 
-  //? Fallback a Ciudad de México si no se detecta zona horaria.
+  //! Resuelve zona horaria real del dispositivo (evita saltos al día siguiente).
   Future<void> _configureLocalTimezone() async {
+    final candidates = <String>[];
+
     try {
-      final timeZoneName = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(timeZoneName));
-    } catch (_) {
+      final native = await FlutterTimezone.getLocalTimezone();
+      candidates.add(native.trim());
+      // Android a veces entrega "GMT-06:00" o nombres con espacios.
+      final normalized = _normalizeTimeZoneId(native);
+      if (normalized != null) candidates.add(normalized);
+    } catch (e) {
+      debugPrint('No se pudo leer zona nativa: $e');
+    }
+
+    candidates.addAll(const [
+      'America/Mexico_City',
+      'America/Monterrey',
+      'America/Cancun',
+      'America/Tijuana',
+    ]);
+
+    for (final name in candidates) {
       try {
-        tz.setLocalLocation(tz.getLocation('America/Mexico_City'));
+        tz.setLocalLocation(tz.getLocation(name));
+        _resolvedTimeZone = name;
+        debugPrint('Zona horaria de alarmas: $name');
+        return;
       } catch (_) {
-        tz.setLocalLocation(tz.UTC);
+        // Probar siguiente candidato.
       }
     }
+
+    // Último recurso: offset del reloj del dispositivo → fixed location.
+    final offset = DateTime.now().timeZoneOffset;
+    final fixedName = 'UTC${offset.isNegative ? '' : '+'}'
+        '${offset.inHours}:${(offset.inMinutes.abs() % 60).toString().padLeft(2, '0')}';
+    try {
+      // No hay Location fija genérica; usar Mexico_City como aproximación LATAM.
+      tz.setLocalLocation(tz.getLocation('America/Mexico_City'));
+      _resolvedTimeZone = 'America/Mexico_City (fallback, offset $fixedName)';
+    } catch (_) {
+      tz.setLocalLocation(tz.UTC);
+      _resolvedTimeZone = 'UTC';
+    }
+    debugPrint('Zona horaria fallback: $_resolvedTimeZone');
+  }
+
+  String? _normalizeTimeZoneId(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return null;
+    if (value.contains('/')) return value;
+
+    // Mapeos frecuentes en Android / OEM.
+    const map = {
+      'CST': 'America/Mexico_City',
+      'CDT': 'America/Mexico_City',
+      'Mexico City': 'America/Mexico_City',
+      'Mexico_City': 'America/Mexico_City',
+      'Central Standard Time': 'America/Mexico_City',
+      'hora estándar central': 'America/Mexico_City',
+    };
+    if (map.containsKey(value)) return map[value];
+
+    final gmt = RegExp(r'^GMT([+-])(\d{1,2})(?::?(\d{2}))?$').firstMatch(value);
+    if (gmt != null) {
+      final sign = gmt.group(1)!;
+      final hours = int.parse(gmt.group(2)!);
+      // México centro ≈ UTC-6
+      if (sign == '-' && hours == 6) return 'America/Mexico_City';
+      if (sign == '-' && hours == 5) return 'America/Cancun';
+      if (sign == '-' && hours == 7) return 'America/Mazatlan';
+      if (sign == '-' && hours == 8) return 'America/Tijuana';
+    }
+    return null;
   }
 
   void _onNotificationResponse(NotificationResponse response) {
@@ -111,11 +188,22 @@ class NotificationService {
     await _androidPlugin?.createNotificationChannel(channel);
   }
 
-  //* Permisos: notificaciones, alarmas exactas y pantalla completa en bloqueo.
+  //* Permisos: notificaciones, alarmas exactas, pantalla completa y batería.
   Future<void> ensurePermissions({BuildContext? context}) async {
-    await _androidPlugin?.requestNotificationsPermission();
-    await _androidPlugin?.requestExactAlarmsPermission();
-    await _androidPlugin?.requestFullScreenIntentPermission();
+    if (Platform.isAndroid) {
+      await Permission.notification.request();
+      await _androidPlugin?.requestNotificationsPermission();
+      await _androidPlugin?.requestExactAlarmsPermission();
+      await _androidPlugin?.requestFullScreenIntentPermission();
+
+      // Sin esto, Doze retrasa o silencia alarmas con el equipo suspendido.
+      final battery = await Permission.ignoreBatteryOptimizations.status;
+      if (!battery.isGranted) {
+        await Permission.ignoreBatteryOptimizations.request();
+      }
+    } else {
+      await _androidPlugin?.requestNotificationsPermission();
+    }
   }
 
   AndroidNotificationDetails _baseAndroidDetails({
@@ -180,7 +268,18 @@ class NotificationService {
       return 'La alarma debe guardarse en la base de datos antes de programarse.';
     }
 
+    await ensurePermissions();
+
+    final canExact = await canScheduleExactAlarms;
+    if (!canExact) {
+      await _androidPlugin?.requestExactAlarmsPermission();
+    }
+    final canExactAfter = await canScheduleExactAlarms;
+
     try {
+      // Cancelar instancias previas de esta alarma antes de reprogramar.
+      await cancelAlarm(alarm);
+
       for (final day in alarm.daysOfWeek) {
         await _scheduleWeekly(
           alarm: alarm,
@@ -188,7 +287,14 @@ class NotificationService {
           medicationId: medicationId ?? alarm.medicationId,
           dosage: dosage,
           dayOfWeek: day,
+          forceExact: canExactAfter,
         );
+      }
+
+      if (!canExactAfter) {
+        return 'Alarmas guardadas, pero el sistema no permite alarmas exactas. '
+            'Active «Alarmas y recordatorios» / «Alarmas exactas» en Ajustes '
+            'o las tomas pueden retrasarse mucho.';
       }
       return null;
     } catch (e, stack) {
@@ -197,27 +303,65 @@ class NotificationService {
     }
   }
 
-  Future<void> _scheduleWeekly({
-    required MedicationAlarm alarm,
-    required String medicationName,
-    required int medicationId,
-    String? dosage,
-    required int dayOfWeek,
-  }) async {
+  /// Próxima fecha/hora local en que sonaría esta alarma (para UI).
+  tz.TZDateTime? nextFireFor(MedicationAlarm alarm) {
+    if (!alarm.enabled || alarm.daysOfWeek.isEmpty) return null;
+    tz.TZDateTime? soonest;
+    for (final day in alarm.daysOfWeek) {
+      final next = _nextInstanceOf(day, alarm.hour, alarm.minute);
+      if (soonest == null || next.isBefore(soonest)) soonest = next;
+    }
+    return soonest;
+  }
+
+  String? nextFireLabel(MedicationAlarm alarm) {
+    final next = nextFireFor(alarm);
+    if (next == null) return null;
+    final hh = next.hour.toString().padLeft(2, '0');
+    final mm = next.minute.toString().padLeft(2, '0');
+    final day = MedicationAlarm.dayLabels[next.weekday - 1];
+    return '$day $hh:$mm';
+  }
+
+  //! Calcula la próxima ocurrencia sin saltar de más por DST/timezone.
+  tz.TZDateTime _nextInstanceOf(int dayOfWeek, int hour, int minute) {
     final now = tz.TZDateTime.now(tz.local);
     var scheduled = tz.TZDateTime(
       tz.local,
       now.year,
       now.month,
       now.day,
-      alarm.hour,
-      alarm.minute,
+      hour,
+      minute,
     );
 
-    while (scheduled.weekday != dayOfWeek || !scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+    // Hasta 8 intentos: alinear weekday y que sea estrictamente futuro.
+    for (var i = 0; i < 8; i++) {
+      if (scheduled.weekday == dayOfWeek && scheduled.isAfter(now)) {
+        return scheduled;
+      }
+      final nextDay = scheduled.add(const Duration(days: 1));
+      scheduled = tz.TZDateTime(
+        tz.local,
+        nextDay.year,
+        nextDay.month,
+        nextDay.day,
+        hour,
+        minute,
+      );
     }
+    return scheduled;
+  }
 
+  Future<void> _scheduleWeekly({
+    required MedicationAlarm alarm,
+    required String medicationName,
+    required int medicationId,
+    String? dosage,
+    required int dayOfWeek,
+    required bool forceExact,
+  }) async {
+    final scheduled = _nextInstanceOf(dayOfWeek, alarm.hour, alarm.minute);
     final notificationId = pluginIdFor(alarm, dayOfWeek);
     final payload = AlarmPayload(
       notificationId: notificationId,
@@ -227,8 +371,10 @@ class NotificationService {
       dosage: dosage,
     );
 
-    final canExact =
-        await _androidPlugin?.canScheduleExactNotifications() ?? false;
+    debugPrint(
+      'Programando alarma id=${alarm.id} día=$dayOfWeek → $scheduled '
+      '(tz=$_resolvedTimeZone, exact=$forceExact)',
+    );
 
     await _plugin.zonedSchedule(
       notificationId,
@@ -238,8 +384,9 @@ class NotificationService {
       NotificationDetails(
         android: _baseAndroidDetails(forPreview: false, payload: payload),
       ),
-      androidScheduleMode: canExact
-          ? AndroidScheduleMode.exactAllowWhileIdle
+      // alarmClock: máxima prioridad al despertar con pantalla apagada.
+      androidScheduleMode: forceExact
+          ? AndroidScheduleMode.alarmClock
           : AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
       payload: payload.encode(),
@@ -329,13 +476,20 @@ class NotificationService {
     await _androidPlugin?.requestExactAlarmsPermission();
   }
 
+  Future<void> openBatteryOptimizationSettings() async {
+    await Permission.ignoreBatteryOptimizations.request();
+  }
+
   void showPermissionSnackBar(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text(
-          'Active notificaciones, alarmas exactas y pantalla completa en bloqueo.',
+          'Active notificaciones, alarmas exactas y «Sin restricciones» de batería '
+          'para MediAmigo. Si no, las alarmas se atrasan o no suenan con la '
+          'pantalla apagada.',
           style: TextStyle(fontSize: 18),
         ),
+        duration: const Duration(seconds: 8),
         backgroundColor: AppTheme.error,
         action: SnackBarAction(
           label: 'Ajustes',

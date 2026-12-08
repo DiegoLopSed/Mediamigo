@@ -86,11 +86,22 @@ MediAmigo está pensada para adultos mayores y familiares. Solo pide permisos li
 
 ### `SCHEDULE_EXACT_ALARM` y `USE_EXACT_ALARM`
 - **Por qué:** Programar la hora exacta de cada toma (no “cuando el sistema pueda”).
-- **Sin estos permisos:** Android puede retrasar alarmas y fallar horarios médicos.
+- **Sin estos permisos:** Android puede retrasar alarmas horas enteras o hasta el día siguiente.
 
 ### `USE_FULL_SCREEN_INTENT`
 - **Por qué:** Mostrar la pantalla de alarma a pantalla completa aunque el teléfono esté bloqueado.
 - **Sin este permiso:** El aviso puede quedar solo como notificación pequeña y pasar desapercibido.
+
+### `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
+- **Por qué:** Pedir que MediAmigo no entre en ahorro agresivo de batería (Doze). Con el equipo suspendido, sin esta excepción las alarmas se atrasan o no suenan.
+- **Sin este permiso:** En muchos OEM (Samsung, Xiaomi, etc.) las alarmas fallan con la pantalla apagada.
+
+### Qué revisar en Ajustes del teléfono (usuario)
+1. **Notificaciones** de MediAmigo → permitidas, canal «Alarmas de medicamentos» en máxima importancia / sonido.
+2. **Alarmas exactas** / «Alarmas y recordatorios» → permitidas para MediAmigo.
+3. **Batería** → MediAmigo → **Sin restricciones** (no optimizar).
+4. **No molestar** → permitir alarmas / excepciones para MediAmigo.
+5. Tras guardar una alarma, la app muestra **«Próxima: …»**; debe ser hoy si eligió el día de hoy y la hora aún no pasó.
 
 ---
 
