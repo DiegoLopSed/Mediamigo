@@ -36,9 +36,17 @@ Asistente `/profile/pillbox/pair` — sin jerga de Arduino:
 
 Si una red pública aísla clientes, el asistente recomienda **Hotspot**.
 
+### Redes campus / zona de proveedores (IP `10.x`, p. ej. `10.92.40.12`)
+
+- El descubrimiento prioriza la IP Wi‑Fi del celular y, en modo **red de institución** o IP `10.x`/`172.16–31`, escanea también **subredes /24 vecinas** (±2).
+- Timeouts TCP/HTTP más largos en red compartida.
+- El asistente muestra **cards + slides** por tipo de red (qué es, cómo configurar, si falla).
+- Si la Wi‑Fi es una **zona exclusiva de proveedores** con aislamiento entre clientes: no habrá enlace LAN celular↔pastillero aunque ambos tengan Internet. **Use Hotspot** para las pruebas funcionales (casillas, alarmas, OLED).
+
 Ejemplo:
 
 ```
+GET http://10.92.40.50:7000/api/posicion?letra=C
 GET http://192.168.1.50:7000/api/posicion?letra=C
 GET http://192.168.1.50:7000/api/imagen?nombre=pastilla
 ```

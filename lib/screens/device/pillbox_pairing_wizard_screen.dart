@@ -1,4 +1,6 @@
 //* Asistente de vinculación del Pastillero — UI 70+, sin jerga técnica.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +19,7 @@ import '../../services/device/pillbox_discovery_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/accessible_text_field.dart';
 
-enum _PairStep { welcome, network, checklist, searching, result }
+enum _PairStep { welcome, network, guide, checklist, searching, result }
 
 class PillboxPairingWizardScreen extends ConsumerStatefulWidget {
   const PillboxPairingWizardScreen({
@@ -54,6 +56,8 @@ class _PillboxPairingWizardScreenState
   bool _success = false;
   String? _message;
   String? _foundHost;
+  String? _detectedWifiIp;
+  String? _manualHint;
   bool _showManual = false;
 
   @override
@@ -64,10 +68,23 @@ class _PillboxPairingWizardScreenState
 
   int get _stepIndex => switch (_step) {
         _PairStep.welcome => 1,
-        _PairStep.network => 2,
+        _PairStep.network || _PairStep.guide => 2,
         _PairStep.checklist => 3,
         _PairStep.searching || _PairStep.result => 4,
       };
+
+  Future<void> _refreshManualHint() async {
+    final kind = _kind ?? PillboxNetworkKind.shared;
+    final prefix = await _discovery.suggestedSubnetPrefix();
+    final wifi = await _discovery.currentWifiIpv4();
+    if (!mounted) return;
+    setState(() {
+      _detectedWifiIp = wifi;
+      _manualHint = prefix != null
+          ? 'Ejemplo: $prefix.50 (su celular: ${wifi ?? '—'})'
+          : kind.manualIpHint;
+    });
+  }
 
   Future<void> _startSearch() async {
     final kind = _kind ?? PillboxNetworkKind.home;
@@ -78,6 +95,7 @@ class _PillboxPairingWizardScreenState
       _message = 'Buscando el pastillero...';
       _foundHost = null;
     });
+    unawaited(_refreshManualHint());
 
     final result = await _discovery.discoverAndConnect(
       networkKind: kind,
@@ -94,6 +112,7 @@ class _PillboxPairingWizardScreenState
       _success = result.ok;
       _message = result.message;
       _foundHost = result.host;
+      _detectedWifiIp = result.detectedWifiIp ?? _detectedWifiIp;
     });
     ref.invalidate(pillboxStatusProvider);
   }
@@ -103,6 +122,15 @@ class _PillboxPairingWizardScreenState
     if (host.isEmpty) {
       setState(() {
         _message = 'Escriba el número de red del pastillero.';
+        _success = false;
+      });
+      return;
+    }
+    if (!RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) {
+      setState(() {
+        _message =
+            'IP no válida. Use cuatro números separados por punto '
+            '(ej. 10.92.40.50).';
         _success = false;
       });
       return;
@@ -128,7 +156,8 @@ class _PillboxPairingWizardScreenState
       _message = probe.ok
           ? 'Pastillero vinculado correctamente'
           : (probe.message ??
-              'No respondió. Revise que esté en la misma Wi‑Fi.');
+              'No respondió. En redes 10.x (universidad) puede haber '
+                  'aislamiento: pruebe Hotspot o confirme la IP en App Lab.');
     });
     ref.invalidate(pillboxStatusProvider);
   }
@@ -186,18 +215,32 @@ class _PillboxPairingWizardScreenState
                     selected: _kind,
                     onSelect: (k) => setState(() {
                       _kind = k;
-                      _step = _PairStep.checklist;
+                      _step = _PairStep.guide;
                     }),
                     onBack: () => setState(() => _step = _PairStep.welcome),
                   ),
-                _PairStep.checklist => _ChecklistPane(
+                _PairStep.guide => _NetworkGuidePane(
                     kind: _kind!,
                     onBack: () => setState(() => _step = _PairStep.network),
+                    onContinue: () => setState(() => _step = _PairStep.checklist),
+                    onSwitchToHotspot: () => setState(() {
+                      _kind = PillboxNetworkKind.hotspot;
+                      _step = _PairStep.guide;
+                    }),
+                  ),
+                _PairStep.checklist => _ChecklistPane(
+                    kind: _kind!,
+                    onBack: () => setState(() => _step = _PairStep.guide),
                     onSearch: _busy ? null : _startSearch,
                     showManual: _showManual,
-                    onToggleManual: () =>
-                        setState(() => _showManual = !_showManual),
+                    onToggleManual: () {
+                      final next = !_showManual;
+                      setState(() => _showManual = next);
+                      if (next) unawaited(_refreshManualHint());
+                    },
                     manualController: _manualHost,
+                    manualHint: _manualHint ?? _kind!.manualIpHint,
+                    detectedWifiIp: _detectedWifiIp,
                     onSaveManual: _busy ? null : _saveManual,
                     busy: _busy,
                   ),
@@ -215,6 +258,13 @@ class _PillboxPairingWizardScreenState
                       _step = _PairStep.network;
                       _success = false;
                     }),
+                    onUseHotspot: !_success
+                        ? () => setState(() {
+                              _kind = PillboxNetworkKind.hotspot;
+                              _success = false;
+                              _step = _PairStep.guide;
+                            })
+                        : null,
                     onFinish: _success ? _finishSuccess : null,
                     finishLabel: widget.onCompleted != null
                         ? 'Continuar'
@@ -442,8 +492,35 @@ class _NetworkPane extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Elija la opción que mejor describa su lugar.',
+          'Toque una tarjeta. Luego verá cómo configurarla paso a paso.',
           style: TextStyle(fontSize: 18, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.accent, width: 2),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Symbols.info, color: AppColors.accent, size: 28),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '¿Está en la universidad o en una zona de proveedores? '
+                  'Elija Hotspot para probar con más seguridad.',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         for (final kind in PillboxNetworkKind.values) ...[
@@ -497,6 +574,7 @@ class _NetworkChoiceCard extends StatelessWidget {
                 : Colors.white,
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 56,
@@ -544,6 +622,167 @@ class _NetworkChoiceCard extends StatelessWidget {
   }
 }
 
+class _NetworkGuidePane extends StatefulWidget {
+  const _NetworkGuidePane({
+    required this.kind,
+    required this.onBack,
+    required this.onContinue,
+    required this.onSwitchToHotspot,
+  });
+
+  final PillboxNetworkKind kind;
+  final VoidCallback onBack;
+  final VoidCallback onContinue;
+  final VoidCallback onSwitchToHotspot;
+
+  @override
+  State<_NetworkGuidePane> createState() => _NetworkGuidePaneState();
+}
+
+class _NetworkGuidePaneState extends State<_NetworkGuidePane> {
+  final _pageController = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slides = widget.kind.guideSlides;
+    final isShared = widget.kind == PillboxNetworkKind.shared;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          widget.kind.title,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          widget.kind.selectionNote,
+          style: const TextStyle(
+            fontSize: 17,
+            color: AppColors.textSecondary,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SizedBox(
+          height: 260,
+          child: PageView.builder(
+            controller: _pageController,
+            itemCount: slides.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, index) {
+              final slide = slides[index];
+              return Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.primary, width: 2),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(slide.icon, size: 40, color: AppColors.primary),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      slide.title,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Text(
+                          slide.body,
+                          style: const TextStyle(fontSize: 17, height: 1.35),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(slides.length, (i) {
+            final active = i == _page;
+            return Container(
+              width: active ? 18 : 8,
+              height: 8,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(
+                color: active ? AppColors.primary : AppColors.border,
+                borderRadius: BorderRadius.circular(8),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (isShared) ...[
+          OutlinedButton.icon(
+            onPressed: widget.onSwitchToHotspot,
+            icon: const Icon(Symbols.smartphone, size: 26),
+            label: const Text(
+              'Mejor usar Hotspot',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              side: const BorderSide(color: AppColors.primary, width: 2),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        FilledButton(
+          onPressed: () {
+            if (_page < slides.length - 1) {
+              _pageController.nextPage(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOut,
+              );
+            } else {
+              widget.onContinue();
+            }
+          },
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(58),
+            backgroundColor: AppColors.primary,
+            textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          child: Text(
+            _page < slides.length - 1
+                ? 'Siguiente consejo'
+                : 'Entendí, continuar',
+          ),
+        ),
+        TextButton(
+          onPressed: widget.onBack,
+          style: TextButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          child: const Text('Elegir otra Wi‑Fi'),
+        ),
+      ],
+    );
+  }
+}
+
 class _ChecklistPane extends StatelessWidget {
   const _ChecklistPane({
     required this.kind,
@@ -552,6 +791,8 @@ class _ChecklistPane extends StatelessWidget {
     required this.showManual,
     required this.onToggleManual,
     required this.manualController,
+    required this.manualHint,
+    this.detectedWifiIp,
     required this.onSaveManual,
     required this.busy,
   });
@@ -562,6 +803,8 @@ class _ChecklistPane extends StatelessWidget {
   final bool showManual;
   final VoidCallback onToggleManual;
   final TextEditingController manualController;
+  final String manualHint;
+  final String? detectedWifiIp;
   final VoidCallback? onSaveManual;
   final bool busy;
 
@@ -583,6 +826,19 @@ class _ChecklistPane extends StatelessWidget {
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border, width: 2),
+          ),
+          child: Text(
+            kind.selectionNote,
+            style: const TextStyle(fontSize: 16, height: 1.35),
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -624,10 +880,22 @@ class _ChecklistPane extends StatelessWidget {
         ),
         if (showManual) ...[
           const SizedBox(height: AppSpacing.sm),
+          if (detectedWifiIp != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Text(
+                'IP de su celular en esta Wi‑Fi: $detectedWifiIp',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
           AccessibleTextField(
             label: 'Número de red del pastillero',
             controller: manualController,
-            hint: 'Ejemplo: 192.168.1.50',
+            hint: manualHint,
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
@@ -738,6 +1006,7 @@ class _ResultPane extends StatelessWidget {
     required this.kind,
     required this.onRetry,
     required this.onChangeNetwork,
+    this.onUseHotspot,
     required this.onFinish,
     this.finishLabel = 'Continuar a pruebas',
   });
@@ -748,6 +1017,7 @@ class _ResultPane extends StatelessWidget {
   final PillboxNetworkKind? kind;
   final VoidCallback onRetry;
   final VoidCallback onChangeNetwork;
+  final VoidCallback? onUseHotspot;
   final VoidCallback? onFinish;
   final String finishLabel;
 
@@ -800,9 +1070,14 @@ class _ResultPane extends StatelessWidget {
               border: Border.all(color: AppColors.medicalAccent, width: 2),
             ),
             child: const Text(
-              'Consejo: en escuelas o asilos suele fallar la Wi‑Fi compartida. '
-              'Cambie a «Datos del celular (Hotspot)» e intente otra vez.',
-              style: TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w600),
+              'Si está en una zona de proveedores o Wi‑Fi de institución con '
+              'aislamiento, el celular y el pastillero no se verán aunque tengan '
+              'Internet. Eso no es un fallo del pastillero: use Hotspot.',
+              style: TextStyle(
+                fontSize: 17,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -819,25 +1094,38 @@ class _ResultPane extends StatelessWidget {
             child: Text(finishLabel),
           ),
         if (!success) ...[
-          FilledButton(
-            onPressed: onRetry,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(56),
-              backgroundColor: AppColors.primary,
-              textStyle:
-                  const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+          if (onUseHotspot != null) ...[
+            FilledButton.icon(
+              onPressed: onUseHotspot,
+              icon: const Icon(Symbols.smartphone, size: 26),
+              label: const Text('Probar con Hotspot'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                backgroundColor: AppColors.primary,
+                textStyle:
+                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
             ),
-            child: const Text('Intentar de nuevo'),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           FilledButton.tonal(
-            onPressed: onChangeNetwork,
+            onPressed: onRetry,
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
               textStyle:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
-            child: const Text('Probar otro tipo de Wi‑Fi'),
+            child: const Text('Intentar de nuevo'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: onChangeNetwork,
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              textStyle:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            child: const Text('Elegir otro tipo de Wi‑Fi'),
           ),
         ],
       ],

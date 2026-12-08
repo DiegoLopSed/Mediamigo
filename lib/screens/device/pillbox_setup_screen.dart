@@ -250,7 +250,7 @@ class _PillboxSetupScreenState extends ConsumerState<PillboxSetupScreen> {
                 AccessibleTextField(
                   label: 'Número de red (opcional)',
                   controller: _hostController,
-                  hint: 'Solo si un técnico se lo indica',
+                  hint: 'Ej. 10.92.40.50 o 192.168.1.50',
                   keyboardType: TextInputType.number,
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
