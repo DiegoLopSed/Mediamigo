@@ -1,8 +1,8 @@
 # MediAmigo — Notas de versión y funcionamiento
 
-**Versión:** 2.3.0 (build 3)  
-**Fecha:** 9 de noviembre de 2026  
-**APK:** `MediAmigo-v2.3.0.apk` (raíz del proyecto)
+**Versión:** 2.3.2 (build 5)  
+**Fecha:** 8 de diciembre de 2026  
+**APK:** `MediAmigo-v2.3.2.apk` (generar con `flutter build apk`; no se versiona en Git)
 
 ---
 
@@ -10,7 +10,7 @@
 
 Aplicación Flutter para el **seguimiento de medicamentos** orientada a adultos mayores (70+) y a sus familiares cuidadores.
 
-**Versión en la app:** `2.3.0 (build 3)` — la misma que indica el [README.md](README.md). Se muestra en el menú lateral y en **Acerca de MediAmigo** (`AppInfo.versionDisplay`).
+**Versión en la app:** `2.3.2 (build 5)` — la misma que indica el [README.md](README.md). Se muestra en el menú lateral y en **Acerca de MediAmigo** (`AppInfo.versionDisplay`).
 
 - Recordatorios de medicamentos con alarmas locales
 - Registro de tomas (tomada / omitida) e historial
@@ -44,10 +44,15 @@ Los datos viven en el teléfono (SQLite). No hay servidor propio de MediAmigo.
 
 ### Pastillero Wi‑Fi
 - Tras el registro o menú → **Mi pastillero** / icono Wi‑Fi
-- Redes: **hogar**, **Hotspot del celular**, **red compartida** (escuela/asilo)
+- Redes: **hogar**, **Hotspot del celular**, **red compartida** (escuela/universidad/asilo)
 - Celular y pastillero en la **misma Wi‑Fi local** (no solo datos móviles sin Hotspot)
-- Si la red aísla aparatos, use Hotspot
+- Redes `10.x` / zona de proveedores: la app explica con **cards y slides** cada tipo de Wi‑Fi; si la institución aísla aparatos, use **Hotspot**
 - Pruebas de casillas A–H y pantalla del equipo en **Mi pastillero**
+
+### Cómo probar todos los puntos (recomendado)
+1. **Hotspot** — prueba completa: búsqueda, casillas A–H, imágenes, alarmas (funciona aunque la red del edificio bloquee).
+2. **Hogar** — misma Wi‑Fi del router (sin red de invitados).
+3. **Red de institución** — solo si IT permite tráfico entre dispositivos; si es «zona de proveedores» aislada, espere fallo y documente el uso de Hotspot.
 
 ### Cerrar sesión
 - Menú → **Cerrar sesión**  
@@ -55,31 +60,16 @@ Los datos viven en el teléfono (SQLite). No hay servidor propio de MediAmigo.
 
 ---
 
-## 3. Novedades 2.3.0
+## 3. Novedades 2.3.2
 
-### Pastillero y onboarding
-- Asistente de vinculación guiado (70+), sin jerga técnica
-- Vinculación **justo después** de crear la cuenta, con opción de hacerlo después
-- Búsqueda Wi‑Fi mejorada (hogar / Hotspot / red compartida)
-- Reconexión automática si cambia el número de red local
+### Alarmas (fiabilidad)
+- Zona horaria local más robusta (evita que la primera alarma “salte” al día siguiente)
+- Modo `alarmClock` + permiso de batería sin restricciones
+- Canal de notificación v5; aviso de «Próxima: …» al guardar
+- Guía de ajustes en `README_PERMISOS.md`
 
-### Medicamentos
-- **Una casilla no se puede asignar a dos medicamentos**
-- Casillas ocupadas visibles y bloqueadas en el selector
-- Validación al guardar + índice único en SQLite
-
-### Alarmas (UI)
-- Pantalla de alarmas rediseñada (sin doble barra ni pestañas rotas)
-- Contenido visible: toma, horarios, probar alarma en una sola vista
-
-### UX general
-- Menú lateral sin overflow
-- Cargas con animación MediAmigo (sin contadores tipo «Paso 1 de 4» / «50 de 254»)
-- Cierre de sesión estable (sin error al invalidar providers)
-
-### Documentación
-- `README_PERMISOS.md` — permisos Android y motivos
-- Estas notas de versión
+### Desde 2.3.1
+- Cards/slides Wi‑Fi institución-campus, escaneo `10.x`, Hotspot como vía de prueba
 
 ---
 
@@ -88,7 +78,7 @@ Los datos viven en el teléfono (SQLite). No hay servidor propio de MediAmigo.
 | Ítem | Detalle |
 |------|---------|
 | Sistema | Android 8.0+ recomendado |
-| Archivo | `MediAmigo-v2.3.0.apk` |
+| Archivo | `MediAmigo-v2.3.2.apk` |
 | Instalación | Permitir «orígenes desconocidos» / instalar apps desconocidas |
 | Red pastillero | Misma Wi‑Fi o Hotspot que el equipo |
 
@@ -105,7 +95,7 @@ Ver detalle completo en **[README_PERMISOS.md](README_PERMISOS.md)**.
 
 - Internet / Wi‑Fi / ubicación (para descubrir el pastillero)
 - SMS y teléfono (verificación y emergencia; en esta build el OTP es local)
-- Notificaciones, alarmas exactas, vibración, arranque (recordatorios)
+- Notificaciones, alarmas exactas, batería sin restricciones, vibración, arranque (recordatorios)
 
 ---
 
@@ -137,6 +127,8 @@ APK: generar con `flutter build apk` o publicar en GitHub Releases (no versionar
 
 | Versión | Cambios principales |
 |---------|---------------------|
-| **2.3.0** | Casillas únicas, alarmas UI, onboarding pastillero, loaders, logout estable, APK de entrega |
+| **2.3.2** | Alarmas exactas/batería, zona horaria, canal v5, próxima toma al guardar |
+| **2.3.1** | Redes campus/proveedores, slides de Wi‑Fi, escaneo 10.x, Hotspot como vía de prueba |
+| **2.3.0** | Casillas únicas, alarmas UI, onboarding pastillero, loaders, logout estable |
 | **2.2.0** | Descubrimiento Wi‑Fi, asistente de vínculo, código maestro local |
 | **2.1.x** | Base medicamentos, alarmas, SMS, perfil |

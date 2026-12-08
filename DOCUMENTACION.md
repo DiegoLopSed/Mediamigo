@@ -11,7 +11,7 @@ Aplicación Flutter para el **seguimiento de medicamentos** de pacientes, orient
 | Aspecto | Detalle |
 |---------|---------|
 | **Nombre** | MediAmigo (`mediamigo`) |
-| **Versión** | 2.3.0+3 |
+| **Versión** | 2.3.2+5 |
 | **SDK Dart** | ^3.11.4 |
 | **Plataforma principal** | Android (alarmas locales, tono de despertador) |
 | **Base de datos** | SQLite (`sqflite`) — tablas `patients` / `family_members` |
@@ -152,13 +152,15 @@ Cambio de teléfono en **Mi cuenta → Configuración** → `phoneVerified = fal
 
 | Componente | Rol |
 |------------|-----|
-| `PillboxDiscoveryService` | Escaneo LAN / Hotspot |
+| `PillboxDiscoveryService` | Escaneo LAN / Hotspot; en `10.x` amplía subredes vecinas |
 | `PillboxClient` | HTTP `http://<IP>:7000/api/...` |
 | `PillboxConfigService` | Persistencia del vínculo |
 | `PillboxSyncService` | Reconexión y sync |
 | `compartment_picker` | Casillas A–H (una por medicamento) |
+| `PillboxNetworkKind` | Hogar / Hotspot / institución + slides de guía |
 
 - Celular y pastillero en la **misma red local**.
+- Asistente: cards + slides (qué es la red, cómo configurarla, qué hacer si falla). En zona de proveedores aislada → Hotspot.
 - Protocolo: [implementation_arduino.md](implementation_arduino.md).
 - Firmware: carpeta `ARDUINO/`.
 
@@ -201,10 +203,12 @@ El teléfono de la cuenta familiar es el contacto de emergencia.
 
 | Servicio | Responsabilidad |
 |----------|-----------------|
-| `NotificationService` | Canal `medication_alarm_v4`, `scheduleAlarm` |
+| `NotificationService` | Canal `medication_alarm_v5`, `alarmClock`, zona horaria robusta |
 | `AlarmSoundService` | Tono insistente |
 | `AlarmLaunchService` | Pantalla completa / cold start |
 | `notification_response_handler.dart` | «Ya tomé» / «Detener» |
+
+Permisos clave: notificaciones, alarmas exactas, pantalla completa y **sin restricciones de batería** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Al guardar se muestra «Próxima: …».
 
 Si hay pastillero vinculado y casilla asignada, el disparo puede girar la casilla vía HTTP local.
 
@@ -290,4 +294,4 @@ Sin `SMS_API_KEY` o con `USE_LOCAL_DEV=true`, el OTP es **`123456`**.
 
 ---
 
-*Documentación alineada con MediAmigo 2.3.0 — datos locales, OTP por env, pastillero LAN, sin backend propio.*
+*Documentación alineada con MediAmigo 2.3.2 — datos locales, OTP por env, pastillero LAN, sin backend propio.*

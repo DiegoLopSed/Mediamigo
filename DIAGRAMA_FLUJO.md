@@ -1,6 +1,6 @@
 # Diagrama de flujo — MediAmigo
 
-Vista del flujo del proyecto según la estructura y navegación en `lib/` (v2.3.0).
+Vista del flujo del proyecto según la estructura y navegación en `lib/` (v2.3.2).
 
 Documentación: [DOCUMENTACION.md](DOCUMENTACION.md) · OTP: [SMS_CONFIGURACION.md](SMS_CONFIGURACION.md) · Pastillero: [implementation_arduino.md](implementation_arduino.md)
 
@@ -228,13 +228,14 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Onboarding o /profile/pillbox/pair] --> B[Elegir red: hogar / Hotspot / compartida]
-    B --> C[Checklist guiado 70+]
-    C --> D[PillboxDiscoveryService]
-    D --> E[TCP:7000 + GET /api/status]
-    E -->|OK device pastillero| F[PillboxConfigService guardar vínculo]
-    E -->|Fallo| G[Reintentar o Hotspot]
-    F --> H[PillboxSetupScreen pruebas A-H]
+    A[Onboarding o /profile/pillbox/pair] --> B[Elegir red: hogar / Hotspot / institución]
+    B --> C[Slides: qué es / cómo configurar / si falla]
+    C --> D[Checklist guiado 70+]
+    D --> E[PillboxDiscoveryService]
+    E --> F[TCP:7000 + GET /api/status]
+    F -->|OK device pastillero| G[PillboxConfigService guardar vínculo]
+    F -->|Fallo o zona proveedores| H[Opción avanzada IP o Hotspot]
+    G --> I[PillboxSetupScreen pruebas A-H]
 ```
 
 ---
@@ -381,4 +382,4 @@ sequenceDiagram
 
 ---
 
-*Diagramas alineados con `lib/` — MediAmigo 2.3.0 (OTP por env, pastillero LAN, menú lateral, alarmas locales).*
+*Diagramas alineados con `lib/` — MediAmigo 2.3.2 (OTP por env, pastillero LAN, guía de redes, alarmas exactas).*

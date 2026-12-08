@@ -1,10 +1,10 @@
 //* Metadatos públicos de MediAmigo (versión, nombre, características).
-//! Mantener alineado con README.md y pubspec.yaml (version: 2.3.0+3).
+//! Mantener alineado con README.md y pubspec.yaml (version: 2.3.2+5).
 abstract final class AppInfo {
   static const String appName = 'MediAmigo';
-  static const String version = '2.3.0';
-  static const String buildNumber = '3';
-  /// Texto visible en UI (mismo formato que README: «2.3.0 (build 3)»).
+  static const String version = '2.3.2';
+  static const String buildNumber = '5';
+  /// Texto visible en UI (mismo formato que README: «2.3.2 (build 5)»).
   static const String versionDisplay = '$version (build $buildNumber)';
   static const String buildLabel = '$version+$buildNumber';
   static const String tagline =

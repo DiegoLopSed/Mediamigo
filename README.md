@@ -1,6 +1,6 @@
 # MediAmigo
 
-**Versión:** 2.3.0 (build 3)  
+**Versión:** 2.3.2 (build 5)  
 Aplicación Flutter para el **seguimiento de medicamentos** orientada a adultos mayores (70+) y a sus familiares cuidadores.
 
 MediAmigo ayuda a registrar medicamentos, programar recordatorios locales, anotar tomas (tomada / omitida) y, de forma opcional, vincular un **pastillero Wi‑Fi** (casillas A–H). Los datos viven en el teléfono (SQLite). No hay servidor propio de MediAmigo.

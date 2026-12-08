@@ -1,7 +1,7 @@
 name: mediamigo
 description: "MediAmigo — control de medicamentos para adultos mayores."
 publish_to: 'none'
-version: 2.3.0+3
+version: 2.3.2+5
 
 environment:
   sdk: ^3.11.4
